@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>App Player</title>
+    <style>
+        body,
+        html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #000;
+            color: #00ff00;
+            font-family: monospace;
+            overflow: hidden;
+        }
+
+        #game {
+            width: 100vw;
+            height: 100vh;
+        }
+
+        #game-menu {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #000;
+            color: #eee;
+            box-sizing: border-box;
+            overflow-y: auto;
+            z-index: 9998;
+            padding: 24px;
+        }
+
+        #game-menu h1 {
+            color: #33ffff;
+            font-size: 20px;
+            margin: 0 0 16px;
+        }
+
+        #game-menu .empty {
+            color: #999;
+        }
+
+        .game-item {
+            display: block;
+            width: 100%;
+            max-width: 480px;
+            text-align: left;
+            background: #111;
+            color: #fff;
+            border: 1px solid #333;
+            border-radius: 6px;
+            padding: 14px 16px;
+            margin-bottom: 10px;
+            font-family: monospace;
+            font-size: 15px;
+            cursor: pointer;
+        }
+
+        .game-item:hover {
+            border-color: #0066ff;
+            background: #151a24;
+        }
+
+        .game-item .core-tag {
+            display: inline-block;
+            margin-left: 8px;
+            font-size: 11px;
+            color: #33ffff;
+            border: 1px solid #33ffff;
+            border-radius: 3px;
+            padding: 1px 6px;
+            vertical-align: middle;
+        }
+
+        /* Consola de diagnóstico en pantalla */
+        #debug-console {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #000;
+            color: #00ff00;
+            padding: 20px;
+            box-sizing: border-box;
+            overflow-y: auto;
+            z-index: 9999;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+
+        /* Cuando EmulatorJS ya tiene su propia UI (evento "ready"): encoger la
+           consola a una esquina para NO tapar la barra de progreso del emulador. */
+        #debug-console.mini {
+            top: auto;
+            left: 8px;
+            bottom: 8px;
+            width: 360px;
+            max-width: 60vw;
+            height: 38%;
+            padding: 8px 10px;
+            font-size: 11px;
+            border: 1px solid #0f0;
+            opacity: 0.9;
+        }
+
+        #debug-console[hidden] {
+            display: none;
+        }
+
+        .error {
+            color: #ff3333;
+            font-weight: bold;
+        }
+
+        .success {
+            color: #33ff33;
+        }
+
+        .info {
+            color: #33ffff;
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- Selector de juegos: lista lo que haya en data/games/games.json -->
+    <div id="game-menu">
+        <h1>Elegí un juego</h1>
+        <div id="game-list" class="empty">Cargando catálogo...</div>
+    </div>
+
+    <!-- Consola de diagnóstico en pantalla -->
+    <div id="debug-console" hidden>
+        <h3>=== CONSOLA DE DIAGNÓSTICO EMULATORJS ===</h3>
+    </div>
+
+    <!-- Contenedor del emulador -->
+    <div id="game"></div>
+
+    <script>
+        const debug = document.getElementById('debug-console');
+        const menu = document.getElementById('game-menu');
+        const gameList = document.getElementById('game-list');
+
+        function log(msg, type = 'info') {
+            const p = document.createElement('p');
+            p.className = type;
+            p.innerText = `[${new Date().toLocaleTimeString()}] ${msg}`;
+            debug.appendChild(p);
+            debug.scrollTop = debug.scrollHeight;
+        }
+
+        // Capturar errores no controlados de JavaScript
+        window.onerror = function (msg, url, lineNo, columnNo, error) {
+            log(`ERROR DE SCRIPT: ${msg} (Línea: ${lineNo} en ${url})`, 'error');
+            return false;
+        };
+
+        // Capturar errores de red o peticiones fallidas (fetch / XHR)
+        const originalFetch = window.fetch;
+        window.fetch = async function (...args) {
+            try {
+                const response = await originalFetch(...args);
+                if (!response.ok) {
+                    log(`ERROR DE DESCARGA HTTP ${response.status}: ${args[0]}`, 'error');
+                }
+                return response;
+            } catch (err) {
+                log(`FALLO DE RED AL CARGAR: ${args[0]} (${err.message})`, 'error');
+                throw err;
+            }
+        };
+
+        const DATA_PATH = 'data/';
+        const CATALOG_URL = 'data/games/games.json';
+
+        // --- Paso 1: cargar el catálogo de juegos y mostrar el selector ---
+        async function cargarCatalogo() {
+            try {
+                const res = await fetch(CATALOG_URL);
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const juegos = await res.json();
+                renderMenu(juegos);
+            } catch (err) {
+                gameList.innerHTML = '';
+                gameList.classList.add('empty');
+                gameList.innerText = `No se pudo cargar ${CATALOG_URL}: ${err.message}. ¿Corriste tools/split-rom.ps1?`;
+            }
+        }
+
+        function renderMenu(juegos) {
+            gameList.innerHTML = '';
+            if (!Array.isArray(juegos) || juegos.length === 0) {
+                gameList.classList.add('empty');
+                gameList.innerText = 'Todavía no hay juegos cargados. Usá tools/split-rom.ps1 para agregar uno.';
+                return;
+            }
+            gameList.classList.remove('empty');
+            juegos.forEach(juego => {
+                const btn = document.createElement('button');
+                btn.className = 'game-item';
+                btn.innerHTML = `${juego.name} <span class="core-tag">${juego.core}</span>`;
+                btn.addEventListener('click', () => {
+                    menu.remove();
+                    debug.hidden = false;
+                    jugar(juego);
+                });
+                gameList.appendChild(btn);
+            });
+        }
+
+        // --- Paso 2: al elegir un juego, bajar sus partes y unirlas en memoria ---
+        // El .bin de una ISO suele pesar más de los 100MB que GitHub permite
+        // subir sin Git LFS, así que cada juego se divide en partes con
+        // tools/split-rom.ps1 dentro de data/games/<slug>/, junto a un
+        // rom.manifest.json con la lista de partes y su tamaño/hash.
+        // Acá el navegador descarga esas partes EN ORDEN, las junta en memoria
+        // (Blob) y se la pasa a EmulatorJS como si fuera un único archivo:
+        // EmulatorJS acepta Blob/ArrayBuffer en EJS_gameUrl igual que una URL,
+        // así que no hace falta tocar loader.js ni emulator.min.js.
+        // EmulatorJS genera el .cue solo a partir del .bin (nuestra copia de
+        // data/emulator.min.js está parcheada para generarlo como MODE2/2352,
+        // correcto para discos de PS1; el original ponía MODE1/2352).
+        async function cargarManifiesto(juego) {
+            const manifestUrl = juego.dir + 'rom.manifest.json';
+            log(`Buscando manifiesto de partes en ${manifestUrl}...`);
+            const res = await fetch(manifestUrl);
+            if (!res.ok) {
+                throw new Error(`No se encontró ${manifestUrl} (HTTP ${res.status}).`);
+            }
+            return res.json();
+        }
+
+        async function unirPartes(juego, manifest) {
+            const buffers = [];
+            let loaded = 0;
+            for (let i = 0; i < manifest.parts.length; i++) {
+                const partName = manifest.parts[i];
+                const url = juego.dir + partName;
+                log(`Descargando parte ${i + 1}/${manifest.parts.length}: ${partName}...`);
+                const res = await fetch(url);
+                if (!res.ok) {
+                    throw new Error(`Fallo al descargar ${partName} (HTTP ${res.status}). ¿La parte se subió con Git normal, sin quedar como puntero LFS?`);
+                }
+                const buf = await res.arrayBuffer();
+                if (buf.byteLength < 1024) {
+                    throw new Error(`${partName} pesa solo ${buf.byteLength} bytes: probablemente es un puntero de Git LFS, no el binario real.`);
+                }
+                buffers.push(buf);
+                loaded += buf.byteLength;
+                log(`Parte ${i + 1}/${manifest.parts.length} lista (${(buf.byteLength / 1024 / 1024).toFixed(1)} MB). Total: ${(loaded / 1024 / 1024).toFixed(1)} / ${(manifest.size / 1024 / 1024).toFixed(1)} MB`, 'success');
+            }
+            if (loaded !== manifest.size) {
+                throw new Error(`Tamaño ensamblado (${loaded} bytes) no coincide con el esperado por el manifiesto (${manifest.size} bytes).`);
+            }
+            return new Blob(buffers, { type: 'application/octet-stream' });
+        }
+
+        async function jugar(juego) {
+            try {
+                const manifest = await cargarManifiesto(juego);
+                log(`Manifiesto OK: ${manifest.originalName}, ${manifest.parts.length} partes, ${(manifest.size / 1024 / 1024).toFixed(1)} MB totales.`, 'success');
+                const romBlob = await unirPartes(juego, manifest);
+                log(`ROM ensamblada en memoria (${(romBlob.size / 1024 / 1024).toFixed(1)} MB). Iniciando emulador...`, 'success');
+                iniciarEmulador(juego, romBlob);
+            } catch (err) {
+                log(`ERROR: ${err.message}`, 'error');
+            }
+        }
+
+        function iniciarEmulador(juego, romBlob) {
+            log(`Iniciando configuración de EmulatorJS...`, 'info');
+
+            window.EJS_player = '#game';
+            window.EJS_core = juego.core;
+            window.EJS_gameName = juego.name;
+            window.EJS_color = juego.color || '#0066ff';
+            window.EJS_startOnLoaded = true;
+            window.EJS_pathtodata = DATA_PATH;   // nombre correcto de la variable (antes: EJS_pathtoEJS, inexistente)
+            window.EJS_gameUrl = romBlob;        // ROM ya ensamblada en memoria, no una URL
+            window.EJS_biosUrl = juego.bios;
+
+            // Intentar cargar loader.js
+            log(`Cargando script principal: ${DATA_PATH}loader.js...`);
+            const script = document.createElement('script');
+            script.src = `${DATA_PATH}loader.js`;
+
+            script.onload = () => {
+                log(`loader.js cargado. Descargando núcleo y BIOS (la ISO ya está en memoria)...`, 'success');
+            };
+
+            script.onerror = () => {
+                log(`ERROR CRÍTICO: No se pudo cargar "${DATA_PATH}loader.js". Revisa la carpeta data/`, 'error');
+            };
+
+            // "ready" = EmulatorJS ya montó su UI y va a descargar núcleo + BIOS
+            // (la ISO ya está en memoria como Blob, no se vuelve a descargar).
+            window.EJS_ready = () => {
+                log(`Emulador listo. Descargando núcleo y BIOS... mira la barra de progreso de EmulatorJS.`, 'success');
+                debug.classList.add('mini');
+            };
+            window.EJS_onGameStart = () => {
+                log(`¡Juego iniciado!`, 'success');
+                setTimeout(() => { debug.style.display = 'none'; }, 1500);
+            };
+
+            document.body.appendChild(script);
+        }
+
+        cargarCatalogo();
+    </script>
+</body>
+
+</html>

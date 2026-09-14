@@ -1,0 +1,13 @@
+﻿{
+    "originalName":  "a.bin",
+    "size":  381771936,
+    "sha256":  "06084490ea0db34099b31495ccba4ec18fb0ff25c7683c508e9d2db93d4495f4",
+    "maxPartBytes":  94371840,
+    "parts":  [
+                  "a.bin.part001",
+                  "a.bin.part002",
+                  "a.bin.part003",
+                  "a.bin.part004",
+                  "a.bin.part005"
+              ]
+}
