@@ -1,18 +1,10 @@
 [
     {
-        "slug": "digimon-world",
-        "name": "Digimon World (USA)",
+        "slug": "gta",
+        "name": "gta",
         "core": "psx",
         "color": "#0066ff",
-        "bios": "data/bios/scph5501.bin",
-        "dir": "data/games/digimon-world/"
-    },
-    {
-        "slug": "cra",
-        "name": "cra",
-        "core": "psx",
-        "color": "#0066ff",
-        "bios": "data/bios/scph5501.bin",
-        "dir": "data/games/cra/"
+        "bios": "data/bios/gta.bin",
+        "dir": "data/games/gta/"
     }
 ]
