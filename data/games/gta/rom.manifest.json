@@ -1,0 +1,9 @@
+﻿{
+    "originalName":  "gta.bin",
+    "size":  62102208,
+    "sha256":  "fd7bc3271d638208de6fedf20f193e21a0f89680077f2cac49156511310c9572",
+    "maxPartBytes":  94371840,
+    "parts":  [
+                  "gta.bin.part001"
+              ]
+}

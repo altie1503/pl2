@@ -1,10 +1,10 @@
-[
-    {
-        "slug": "gta",
-        "name": "gta",
-        "core": "psx",
-        "color": "#0066ff",
-        "bios": "data/bios/gta.bin",
-        "dir": "data/games/gta/"
-    }
+﻿[
+{
+    "slug":  "gta",
+    "name":  "Grand Theft Auto (USA)",
+    "core":  "psx",
+    "color":  "#0066ff",
+    "bios":  "data/bios/scph5501.bin",
+    "dir":  "data/games/gta/"
+}
 ]
